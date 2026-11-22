@@ -1226,6 +1226,8 @@
   }
 
   pages["commission-thanks"] = function () {
+    $("[data-pay-venmo]").textContent = PAYMENT.venmo;
+    $("[data-pay-zelle]").textContent = PAYMENT.zelle;
     const d = session.get("pw-commission", null);
     const root = $("[data-request]");
     if (!d) {
