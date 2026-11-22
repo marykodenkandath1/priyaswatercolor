@@ -24,8 +24,8 @@
     <div class="wrap">
       <div class="page-head">
         <h1>Commissions</h1>
-        <p>Send me a photo of something that matters to you, and I'll turn it into an original watercolor. Every commission is a <strong>5 × 7 in piece</strong>, painted by hand just for you. <a href="previous-work.html">See previous commissions</a>.</p>
-        <p class="booking" data-booking role="note"></p>
+        <p>Send me a photo of something that matters to you, and I'll turn it into an original watercolor. <a href="previous-work.html">See previous commissions</a>.</p>
+        <p class="booking" data-booking role="note" hidden></p>
       </div>
     </div>
 
@@ -45,7 +45,6 @@
     <section class="section-tight" aria-labelledby="pricing-h">
       <div class="wrap narrow">
         <h2 id="pricing-h">Pricing</h2>
-        <p><strong>All commissions are 5 × 7 originals.</strong></p>
         <table class="pricing">
           <thead><tr><th scope="col">Commission</th><th scope="col">Price</th></tr></thead>
           <tbody data-pricing></tbody>
@@ -61,7 +60,6 @@
 
         <form id="commission-form" class="form-card card-edge" name="commission" method="POST" action="/commission-thanks.html" enctype="multipart/form-data" data-netlify="true" netlify-honeypot="bot-field" novalidate>
           <input type="hidden" name="form-name" value="commission">
-          <input type="hidden" name="size" value="">
           <input type="hidden" name="price" value="">
           <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
 
@@ -102,9 +100,14 @@
               <p class="error" id="type-error"></p>
             </div>
 
-            <div class="size-fixed">
-              <span class="field-label">Size</span>
-              <p><strong><span data-commission-size></span> original</strong>. All commissions are this size.</p>
+            <div class="field">
+              <fieldset>
+                <legend>Size</legend>
+                <div class="chips">
+                  <label class="chip"><input type="radio" name="size" value="5 × 7 in" checked><span>5 × 7 in</span></label>
+                  <label class="chip"><input type="radio" name="size" value="8.5 × 11 in"><span>8.5 × 11 in</span></label>
+                </div>
+              </fieldset>
             </div>
 
             <div class="field" data-address hidden>

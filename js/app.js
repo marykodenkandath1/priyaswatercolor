@@ -975,32 +975,33 @@
   };
 
   /* ---------------------------------------------------------------- *
-   * Commissions (5 × 7 originals) and request form (F1–F13)
+   * Commissions and request form (F1–F13)
    * ---------------------------------------------------------------- */
 
   pages.commissions = function () {
     $("[data-pricing]").innerHTML = COMMISSION_TYPES.map(
       (t) => `<tr><th scope="row">${esc(t.label)}</th><td>${commissionPrice(t)}${t.price ? "" : ' <span class="muted">depending on detail</span>'}</td></tr>`
     ).join("");
-    $$("[data-commission-size]").forEach((el) => (el.textContent = COMMISSION_SIZE));
 
     $$("[data-turnaround]").forEach((el) => (el.textContent = SITE.commissions.turnaround));
 
     // F13: booked-until notice, or a closed form when the waitlist is full.
+    // The notice stays hidden while Priya is simply taking requests.
     const notice = $("[data-booking]");
     if (!SITE.commissions.open) {
+      notice.hidden = false;
       notice.innerHTML = `<strong>Commissions are closed for now.</strong> Priya's list is full. Follow <a href="${SITE.instagram}">${SITE.instagramHandle}</a> to hear when they reopen.`;
       $("[data-form-wrap]").innerHTML = `<p>The request form will be back when commissions reopen.</p>`;
       return;
     }
-    notice.innerHTML = SITE.commissions.bookedUntil
-      ? `<strong>Currently booked until ${esc(SITE.commissions.bookedUntil)}.</strong> Send your request now to hold a spot; your ${esc(SITE.commissions.turnaround)} start then.`
-      : `<strong>Now taking requests.</strong> Your painting is ready about ${esc(SITE.commissions.turnaround)} after you send the form. Want it bigger? It's $10 more and about 5 extra days to have your 5 × 7 enlarged. You'll get both in the mail!`;
+    if (SITE.commissions.bookedUntil) {
+      notice.hidden = false;
+      notice.innerHTML = `<strong>Currently booked until ${esc(SITE.commissions.bookedUntil)}.</strong> Send your request now to hold a spot; your ${esc(SITE.commissions.turnaround)} start then.`;
+    }
 
     $("#type-options").innerHTML = COMMISSION_TYPES.map(
       (t, i) => `<label class="chip"><input type="radio" id="type-${i}" name="type" value="${esc(t.label)}" aria-describedby="type-hint type-error"><span>${esc(t.label)} · ${commissionPrice(t)}</span></label>`
     ).join("");
-    $("#commission-form").elements.size.value = `${COMMISSION_SIZE} original`;
 
     $("#location").innerHTML =
       `<option value="">Choose one</option>` + LOCATIONS.map((l) => `<option>${esc(l.label)}</option>`).join("");
