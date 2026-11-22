@@ -76,7 +76,7 @@ deployments → pencil icon → Version: New version → Deploy**. The URL stays
 
 Good to know:
 
-- Photos can add up to **10 MB in total** per request. The form enforces this and tells
+- Photos can add up to **8 MB in total** (Netlify Forms limit) per request. The form enforces this and tells
   people when a photo is too big.
 - A free Google account can send about 100 emails a day from scripts, far more than
   needed.

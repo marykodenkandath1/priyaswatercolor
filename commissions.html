@@ -59,8 +59,10 @@
         <h2 id="request-h">Request a commission</h2>
         <p class="muted">It takes about 5 minutes. Fields marked <span class="req" aria-hidden="true">*</span><span class="sr-only">with an asterisk</span> are required.</p>
 
-        <form id="commission-form" class="form-card card-edge" novalidate>
+        <form id="commission-form" class="form-card card-edge" name="commission" method="POST" action="/commission-thanks.html" enctype="multipart/form-data" data-netlify="true" netlify-honeypot="bot-field" novalidate>
+          <input type="hidden" name="form-name" value="commission">
           <input type="hidden" name="size" value="">
+          <input type="hidden" name="price" value="">
           <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
 
           <fieldset class="form-section">
@@ -90,7 +92,11 @@
               <fieldset>
                 <legend id="type-legend">What would you like painted? <span class="req" aria-hidden="true">*</span></legend>
                 <p class="hint" id="type-hint">Commissions are $10–$50 depending on what you choose and the detail.</p>
-                <div class="chips" id="type-options"></div>
+                <div class="chips" id="type-options">
+                  <label class="chip"><input type="radio" id="type-0" name="type" value="House" aria-describedby="type-hint type-error"><span>House</span></label>
+                  <label class="chip"><input type="radio" id="type-1" name="type" value="Custom birthday/greeting card" aria-describedby="type-hint type-error"><span>Custom birthday/greeting card</span></label>
+                  <label class="chip"><input type="radio" id="type-2" name="type" value="Something else" aria-describedby="type-hint type-error"><span>Something else</span></label>
+                </div>
               </fieldset>
               <p class="hint" data-type-price aria-live="polite"></p>
               <p class="error" id="type-error"></p>
@@ -117,14 +123,22 @@
 
             <div class="field" data-field="photos">
               <span class="field-label" id="photos-label">Reference photos <span class="req" aria-hidden="true">*</span></span>
-              <p class="hint" id="photos-hint">Up to 5 photos, JPG, PNG or HEIC, 10 MB in total. Clear daytime photos work best; for a house, a straight-on shot of the front.</p>
+              <p class="hint" id="photos-hint">Up to 5 photos, JPG, PNG or HEIC, 8 MB in total. Clear daytime photos work best; for a house, a straight-on shot of the front.</p>
               <div class="dropzone">
-                <input type="file" id="photos" accept=".jpg,.jpeg,.png,.heic,image/jpeg,image/png,image/heic" multiple aria-labelledby="photos-label" aria-describedby="photos-hint photos-error">
+                <input type="file" id="photos" name="photos" accept=".jpg,.jpeg,.png,.heic,image/jpeg,image/png,image/heic" multiple aria-labelledby="photos-label" aria-describedby="photos-hint photos-error">
                 <p><strong>Choose photos</strong> or drag them here</p>
                 <p class="fine muted" data-file-count></p>
               </div>
               <p class="fine error" data-file-note aria-live="polite"></p>
               <ul class="files" data-files></ul>
+              <!-- Netlify Forms takes one file per field, so js/app.js sends the chosen photos as photo-1 to photo-5. -->
+              <div hidden>
+                <input type="file" name="photo-1" tabindex="-1" aria-hidden="true">
+                <input type="file" name="photo-2" tabindex="-1" aria-hidden="true">
+                <input type="file" name="photo-3" tabindex="-1" aria-hidden="true">
+                <input type="file" name="photo-4" tabindex="-1" aria-hidden="true">
+                <input type="file" name="photo-5" tabindex="-1" aria-hidden="true">
+              </div>
               <p class="error" id="photos-error"></p>
             </div>
           </fieldset>
@@ -161,7 +175,7 @@
 
           <div class="hp" aria-hidden="true">
             <label for="honey">Leave this field empty</label>
-            <input type="text" id="honey" name="website" tabindex="-1" autocomplete="off">
+            <input type="text" id="honey" name="bot-field" tabindex="-1" autocomplete="off">
           </div>
 
           <div class="field" data-field="terms">

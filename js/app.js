@@ -1012,7 +1012,8 @@
   };
 
   const MAX_FILES = 5;
-  const MAX_BYTES = 10 * 1024 * 1024;
+  // Netlify Forms accepts up to 8 MB per submission.
+  const MAX_BYTES = 8 * 1024 * 1024;
   const OK_TYPES = /\.(jpe?g|png|heic)$/i;
 
   function setupCommissionForm() {
@@ -1084,7 +1085,7 @@
         })
       );
       const mb = (totalBytes() / 1048576).toFixed(1);
-      $("[data-file-count]").textContent = `${files.length} of ${MAX_FILES} photos added` + (files.length ? ` · ${mb} of 10 MB` : "");
+      $("[data-file-count]").textContent = `${files.length} of ${MAX_FILES} photos added` + (files.length ? ` · ${mb} of 8 MB` : "");
     }
 
     input.addEventListener("change", () => {
@@ -1092,7 +1093,7 @@
       Array.from(input.files).forEach((file) => {
         if (files.length >= MAX_FILES) rejected.push(`${file.name} (limit is ${MAX_FILES} photos)`);
         else if (!OK_TYPES.test(file.name)) rejected.push(`${file.name} (use JPG, PNG or HEIC)`);
-        else if (totalBytes() + file.size > MAX_BYTES) rejected.push(`${file.name} (photos can add up to 10 MB in total)`);
+        else if (totalBytes() + file.size > MAX_BYTES) rejected.push(`${file.name} (photos can add up to 8 MB in total)`);
         else files.push({ file, url: URL.createObjectURL(file) });
       });
       input.value = "";
@@ -1171,7 +1172,7 @@
       summary.hidden = true;
 
       // Honeypot: real people never fill this hidden field (F11).
-      if (el("website").value) {
+      if (el("bot-field").value) {
         location.href = "commission-thanks.html";
         return;
       }
@@ -1197,24 +1198,25 @@
       sendRequest(request);
     });
 
-    const readBase64 = (file) =>
-      new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1]);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
-
+    // Sends the request to Netlify Forms, which shows it in the Netlify
+    // dashboard and emails Priya. Netlify takes one file per field, so the
+    // photos go out as photo-1 to photo-5 instead of the "photos" picker.
     async function sendRequest(request) {
       const button = $("[type=submit]", form);
       button.disabled = true;
       button.textContent = "Sending…";
       announce("Sending your request");
       try {
-        const photos = await Promise.all(
-          files.map(async ({ file }) => ({ name: file.name, type: file.type, data: await readBase64(file) }))
-        );
-        await postForm({ kind: "commission", ...request, photos, honey: "" });
+        el("price").value = request.price;
+        const data = new FormData(form);
+        data.delete("photos");
+        for (let i = 1; i <= MAX_FILES; i++) {
+          const f = files[i - 1];
+          if (f) data.set(`photo-${i}`, f.file, f.file.name);
+          else data.delete(`photo-${i}`);
+        }
+        const res = await fetch("/", { method: "POST", body: data });
+        if (!res.ok) throw new Error(`Netlify Forms answered ${res.status}`);
       } catch (err) {
         return showSendError(form, $("[data-error-summary]"), button, "Send my request", err);
       }
