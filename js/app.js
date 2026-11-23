@@ -681,13 +681,13 @@
     if (!reply.ok) throw new Error(reply.error || "The form service said no.");
   }
 
-  function showSendError(form, summary, button, label, why) {
+  function showSendError(form, summary, button, label, why, message) {
     console.error("Form not sent:", why);
     button.disabled = false;
     button.textContent = label;
     summary.hidden = false;
     summary.innerHTML = `<h2 class="error-summary-title">Sorry, that didn't send</h2>
-      <p>Nothing was charged. Please try again in a minute. If it still doesn't work, email
+      <p>${message || "Nothing was charged. Please try again in a minute."} If it still doesn't work, email
       <a href="mailto:${SITE.email}">${SITE.email}</a>.</p>`;
     summary.focus();
   }
@@ -1013,15 +1013,41 @@
   };
 
   const MAX_FILES = 5;
-  // Netlify Forms accepts up to 8 MB per submission.
-  const MAX_BYTES = 8 * 1024 * 1024;
+  // Netlify Forms rejects submissions over 8 MB, so photos are shrunk before
+  // sending and the whole request must come in under SEND_LIMIT.
+  const MAX_FILE_BYTES = 25 * 1024 * 1024; // per photo, before shrinking
+  const SEND_LIMIT = 7.5 * 1024 * 1024;
+  const MAX_SIDE = 1600;
+  const JPEG_QUALITY = 0.8;
+
+  // Shrinks a photo to MAX_SIDE px on its longest side as a JPEG. Anything the
+  // browser can't decode (often HEIC) goes as the original file.
+  async function shrinkPhoto(file) {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; // PNGs with transparency get a white background
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
+      if (!blob || blob.size >= file.size) return file;
+      return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+    } catch (err) {
+      console.warn("Couldn't shrink", file.name, "so sending the original:", err);
+      return file;
+    }
+  }
   const OK_TYPES = /\.(jpe?g|png|heic)$/i;
 
   function setupCommissionForm() {
     const form = $("#commission-form");
     const el = (name) => form.elements[name];
     const files = [];
-    const totalBytes = () => files.reduce((n, f) => n + f.file.size, 0);
 
     // Description counter (F3)
     const desc = $("#description");
@@ -1085,8 +1111,7 @@
           input.focus();
         })
       );
-      const mb = (totalBytes() / 1048576).toFixed(1);
-      $("[data-file-count]").textContent = `${files.length} of ${MAX_FILES} photos added` + (files.length ? ` · ${mb} of 8 MB` : "");
+      $("[data-file-count]").textContent = `${files.length} of ${MAX_FILES} photos added`;
     }
 
     input.addEventListener("change", () => {
@@ -1094,7 +1119,7 @@
       Array.from(input.files).forEach((file) => {
         if (files.length >= MAX_FILES) rejected.push(`${file.name} (limit is ${MAX_FILES} photos)`);
         else if (!OK_TYPES.test(file.name)) rejected.push(`${file.name} (use JPG, PNG or HEIC)`);
-        else if (totalBytes() + file.size > MAX_BYTES) rejected.push(`${file.name} (photos can add up to 8 MB in total)`);
+        else if (file.size > MAX_FILE_BYTES) rejected.push(`${file.name} (each photo can be up to 25 MB)`);
         else files.push({ file, url: URL.createObjectURL(file) });
       });
       input.value = "";
@@ -1202,8 +1227,18 @@
     // Sends the request to Netlify Forms, which shows it in the Netlify
     // dashboard and emails Priya. Netlify takes one file per field, so the
     // photos go out as photo-1 to photo-5 instead of the "photos" picker.
+    // No Content-Type header: the browser sets the multipart boundary itself.
+    let sending = false;
     async function sendRequest(request) {
+      if (sending) return;
+      sending = true;
       const button = $("[type=submit]", form);
+      const summary = $("[data-error-summary]");
+      const fail = (why, message) => {
+        sending = false;
+        showSendError(form, summary, button, "Send my request", why, message);
+      };
+      const tooBig = "Your photos are too large to send together. Please remove a photo or choose smaller ones, then try again.";
       button.disabled = true;
       button.textContent = "Sending…";
       announce("Sending your request");
@@ -1211,15 +1246,25 @@
         el("price").value = request.price;
         const data = new FormData(form);
         data.delete("photos");
+        const photos = await Promise.all(files.map((f) => shrinkPhoto(f.file)));
         for (let i = 1; i <= MAX_FILES; i++) {
-          const f = files[i - 1];
-          if (f) data.set(`photo-${i}`, f.file, f.file.name);
+          const photo = photos[i - 1];
+          if (photo) data.set(`photo-${i}`, photo, photo.name);
           else data.delete(`photo-${i}`);
         }
+        // Rough size of the request: the files plus the text fields.
+        let bytes = 0;
+        for (const [, v] of data) bytes += typeof v === "string" ? new Blob([v]).size + 200 : v.size + 300;
+        console.info(`Commission request is about ${(bytes / 1048576).toFixed(1)} MB`);
+        if (bytes > SEND_LIMIT) {
+          return fail(`Request is ${bytes} bytes, over the ${SEND_LIMIT}-byte limit`, tooBig);
+        }
         const res = await fetch("/", { method: "POST", body: data });
-        if (!res.ok) throw new Error(`Netlify Forms answered ${res.status}`);
+        console.info("Netlify Forms answered", res.status);
+        if (res.status === 413) return fail("Netlify Forms answered 413 (too large)", tooBig);
+        if (!res.ok) return fail(`Netlify Forms answered ${res.status}`);
       } catch (err) {
-        return showSendError(form, $("[data-error-summary]"), button, "Send my request", err);
+        return fail(err);
       }
       session.set("pw-commission", request);
       location.href = "commission-thanks.html";

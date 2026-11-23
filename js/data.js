@@ -52,7 +52,7 @@ const PRINT_SIZES = [
   { id: "8x10", w: 8, h: 10, price: 18 },
 ];
 
-// Commission types and prices. Sizes (5 × 7 in, 8.5 × 11 in) are set in
+// Commission types and prices. The size (5 × 7 in) is set in
 // commissions.html. A type with one price shows that price; a type with min
 // and max shows a range ("depending on detail").
 const COMMISSION_TYPES = [
