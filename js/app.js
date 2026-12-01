@@ -125,13 +125,6 @@
     );
   }
 
-  function stockLabel(p) {
-    const left = inStock(p);
-    if (left === 0) return "Sold out";
-    if (left <= 3) return `Only ${left} left`;
-    return `${left} of ${p.edition} left`;
-  }
-
   /* ---------------------------------------------------------------- *
    * Placeholder artwork: watercolor-style SVGs generated per piece so
    * the prototype has believable images until real photos arrive.
@@ -365,13 +358,12 @@
 
   function card(p, { lazy = true } = {}) {
     const out = isSoldOut(p);
-    const left = inStock(p);
     return `
       <li>
         <a class="card" href="product.html?p=${p.slug}">
           <div class="mat">
             <div class="mat-inner">${artImg(p, { lazy })}</div>
-            ${out ? '<span class="badge badge-sold">Sold out</span>' : left <= 3 ? `<span class="badge badge-low">Only ${left} left</span>` : ""}
+            ${out ? '<span class="badge badge-sold">Sold out</span>' : ""}
           </div>
           <div class="card-body">
             <h3 class="card-title">${esc(p.title)}</h3>
@@ -452,7 +444,7 @@
 
     document.title = `${p.title}, watercolor print | Priya's Watercolors`;
     const desc = $('meta[name="description"]');
-    if (desc) desc.setAttribute("content", `${p.title}: a limited-run print of an original watercolor by Priya, ${sizesLabel(p)}, edition of ${p.edition}.`);
+    if (desc) desc.setAttribute("content", `${p.title}: a limited-run print of an original watercolor by Priya, ${sizesLabel(p)}.`);
 
     root.innerHTML = `
       <nav class="crumbs" aria-label="Breadcrumb"><a href="shop.html">Shop prints</a> <span aria-hidden="true">/</span> <span aria-current="page">${esc(p.title)}</span></nav>
@@ -468,7 +460,6 @@
           <p class="eyebrow">Limited-run print</p>
           <h1>${esc(p.title)}</h1>
           <p class="price" data-price></p>
-          <p class="avail" data-avail></p>
           <div data-buy></div>
           ${p.story ? `<p class="story">${esc(p.story)}</p>` : ""}
           <dl class="facts">
@@ -495,14 +486,11 @@
       const left = inStock(p);
       const inCart = cart.qtyOf(p.slug);
       $("[data-price]").innerHTML = left ? money(chosenSize().price) : '<span class="badge badge-sold badge-inline">Sold out</span>';
-      $("[data-avail]").innerHTML = left
-        ? `<span class="dot" aria-hidden="true"></span> ${stockLabel(p)}`
-        : "";
       const box = $("[data-buy]");
 
       if (!left) {
         box.innerHTML = `
-          <p>All ${p.edition} prints of ${esc(p.title)} have found homes. Follow <a href="${SITE.instagram}" rel="noopener">${SITE.instagramHandle}</a> to hear about new prints, or commission an original of your own.</p>
+          <p>All prints of ${esc(p.title)} have found homes. Follow <a href="${SITE.instagram}" rel="noopener">${SITE.instagramHandle}</a> to hear about new prints, or commission an original of your own.</p>
           <a class="btn btn-block" href="commissions.html#request">Commission a painting</a>`;
         return;
       }
@@ -1013,8 +1001,8 @@
   };
 
   const MAX_FILES = 5;
-  // Netlify Forms rejects submissions over 8 MB, so photos are shrunk before
-  // sending and the whole request must come in under SEND_LIMIT.
+  // Photos are shrunk before sending, and together they must come in under
+  // SEND_LIMIT (the Apps Script accepts up to 10 MB of photos).
   const MAX_FILE_BYTES = 25 * 1024 * 1024; // per photo, before shrinking
   const SEND_LIMIT = 7.5 * 1024 * 1024;
   const MAX_SIDE = 1600;
@@ -1224,10 +1212,17 @@
       sendRequest(request);
     });
 
-    // Sends the request to Netlify Forms, which shows it in the Netlify
-    // dashboard and emails Priya. Netlify takes one file per field, so the
-    // photos go out as photo-1 to photo-5 instead of the "photos" picker.
-    // No Content-Type header: the browser sets the multipart boundary itself.
+    const readBase64 = (file) =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+
+    // Sends the request to Priya's Google Apps Script (via postForm), which
+    // adds it to her sheet, saves the photos to Drive and emails her.
+    // Photos are shrunk first so the upload stays small.
     let sending = false;
     async function sendRequest(request) {
       if (sending) return;
@@ -1243,28 +1238,18 @@
       button.textContent = "Sending…";
       announce("Sending your request");
       try {
-        el("price").value = request.price;
-        const data = new FormData(form);
-        data.delete("photos");
-        const photos = await Promise.all(files.map((f) => shrinkPhoto(f.file)));
-        for (let i = 1; i <= MAX_FILES; i++) {
-          const photo = photos[i - 1];
-          if (photo) data.set(`photo-${i}`, photo, photo.name);
-          else data.delete(`photo-${i}`);
-        }
-        // Rough size of the request: the files plus the text fields.
-        let bytes = 0;
-        for (const [, v] of data) bytes += typeof v === "string" ? new Blob([v]).size + 200 : v.size + 300;
-        console.info(`Commission request is about ${(bytes / 1048576).toFixed(1)} MB`);
+        const shrunk = await Promise.all(files.map((f) => shrinkPhoto(f.file)));
+        const bytes = shrunk.reduce((n, f) => n + f.size, 0);
+        console.info(`Commission photos come to about ${(bytes / 1048576).toFixed(1)} MB`);
         if (bytes > SEND_LIMIT) {
-          return fail(`Request is ${bytes} bytes, over the ${SEND_LIMIT}-byte limit`, tooBig);
+          return fail(`Photos are ${bytes} bytes, over the ${SEND_LIMIT}-byte limit`, tooBig);
         }
-        const res = await fetch("/", { method: "POST", body: data });
-        console.info("Netlify Forms answered", res.status);
-        if (res.status === 413) return fail("Netlify Forms answered 413 (too large)", tooBig);
-        if (!res.ok) return fail(`Netlify Forms answered ${res.status}`);
+        const photos = await Promise.all(
+          shrunk.map(async (file) => ({ name: file.name, type: file.type, data: await readBase64(file) }))
+        );
+        await postForm({ kind: "commission", ...request, photos, honey: "" });
       } catch (err) {
-        return fail(err);
+        return fail(err, /too large/i.test(String(err && err.message)) ? tooBig : undefined);
       }
       session.set("pw-commission", request);
       location.href = "commission-thanks.html";
