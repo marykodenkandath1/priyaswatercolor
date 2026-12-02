@@ -25,7 +25,7 @@
   const sizeLabelFull = (p, s) => { const d = printDims(p, s); return `${d.w} × ${d.h} in (${cm(d.w)} × ${cm(d.h)} cm)`; };
   const sizesLabel = (p) => PRINT_SIZES.map((s) => sizeLabel(p, s).replace(" in", "")).join(" or ") + " in";
   const prices = PRINT_SIZES.map((s) => s.price);
-  const printPriceRange = `${money(Math.min(...prices))}–${money(Math.max(...prices))}`;
+  const printPriceRange = Math.min(...prices) === Math.max(...prices) ? money(prices[0]) : `${money(Math.min(...prices))}–${money(Math.max(...prices))}`;
   const commissionPrice = (t) => (t.price ? money(t.price) : `${money(t.min)}–${money(t.max)}`);
 
   // Browser storage is a convenience only; every read/write tolerates failure.
@@ -61,7 +61,7 @@
   const inStock = (p) => Math.max(0, p.stock);
   const isSoldOut = (p) => inStock(p) === 0;
 
-  // Cart lines are keyed "slug|size"; both sizes of a piece share its stock.
+  // Cart lines are keyed "slug|size"; all sizes of a piece share its stock.
   const lineKey = (slug, sizeId) => `${slug}|${sizeId}`;
   const parseKey = (key) => {
     const [slug, sizeId] = key.split("|");
@@ -92,7 +92,7 @@
     qty(key) {
       return this.lines()[key] || 0;
     },
-    // How many of a piece are in the cart, across both sizes.
+    // How many of a piece are in the cart, across all sizes.
     qtyOf(slug) {
       return this.items().filter((i) => i.p.slug === slug).reduce((n, i) => n + i.qty, 0);
     },
@@ -463,7 +463,7 @@
           <div data-buy></div>
           ${p.story ? `<p class="story">${esc(p.story)}</p>` : ""}
           <dl class="facts">
-            <div><dt>Sizes</dt><dd>${PRINT_SIZES.map((s) => `${sizeLabelFull(p, s)}, ${money(s.price)}`).join("<br>")}</dd></div>
+            <div><dt>${PRINT_SIZES.length > 1 ? "Sizes" : "Size"}</dt><dd>${PRINT_SIZES.map((s) => `${sizeLabelFull(p, s)}, ${money(s.price)}`).join("<br>")}</dd></div>
             <div><dt>Framing</dt><dd>${esc(PRINT_DETAILS.framing)}</dd></div>
             <div><dt>Year</dt><dd>${PRINT_DETAILS.year}</dd></div>
           </dl>
@@ -504,14 +504,14 @@
       }
 
       box.innerHTML = `
-        <fieldset class="size-pick">
+        ${PRINT_SIZES.length > 1 ? `<fieldset class="size-pick">
           <legend>Size</legend>
           <div class="chips">
             ${PRINT_SIZES.map(
               (s) => `<label class="chip"><input type="radio" name="print-size" value="${s.id}"${s.id === sizeId ? " checked" : ""}><span>${sizeLabel(p, s)} · ${money(s.price)}</span></label>`
             ).join("")}
           </div>
-        </fieldset>
+        </fieldset>` : ""}
         <div class="buy-row">
           <div class="qty">
             <label for="qty">Quantity</label>

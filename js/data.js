@@ -45,11 +45,10 @@ const SITE = {
 const VENMO_URL = "https://venmo.com/u/Pkodenkandath";
 const PAYMENT = { venmo: "@Pkodenkandath", zelle: "508-333-4830" };
 
-// Every print comes in these two sizes, at these prices. Landscape pieces
-// print the same sizes turned sideways (7 × 5 and 10 × 8).
+// Every print comes in this size, at this price. Landscape pieces print
+// the same size turned sideways (7 × 5).
 const PRINT_SIZES = [
   { id: "5x7", w: 5, h: 7, price: 8 },
-  { id: "8x10", w: 8, h: 10, price: 18 },
 ];
 
 // Commission types and prices. The size (5 × 7 in) is set in
@@ -69,8 +68,7 @@ const LOCATIONS = [
   { label: "Somewhere else in the US", dropOff: false },
 ];
 
-// Prints of Priya's originals, a limited run of 10 each (both sizes
-// together). Sizes and prices come from PRINT_SIZES above. Orders are paid
+// Prints of Priya's originals, a limited run of 10 each. Size and price come from PRINT_SIZES above. Orders are paid
 // by Venmo or Zelle, so lower a print's `stock` by hand as orders come in (0 = sold out).
 const PRODUCTS = [
   {
