@@ -71,6 +71,31 @@ const LOCATIONS = [
 // Prints of Priya's originals, a limited run of 10 each. Size and price come from PRINT_SIZES above. Orders are paid
 // by Venmo or Zelle, so lower a print's `stock` by hand as orders come in (0 = sold out).
 const PRODUCTS = [
+  // A listing can override the print defaults: `price` (its own price),
+  // `kind` (shown instead of "Print"), `sizeNote` (shown instead of the size),
+  // `views` (extra photos shown as thumbnails on its page) and `photoFlat: true`
+  // (for a cover photo that already has its own shadows).
+  {
+    slug: "holiday-card-pack",
+    title: "Holiday Card 2-Pack w/ Envelopes",
+    subject: "cards",
+    orientation: "portrait",
+    kind: "Card pack",
+    sizeNote: "2 cards with envelopes, 5 × 7 in",
+    price: 10,
+    edition: 10,
+    stock: 10,
+    added: "2026-12-11",
+    palette: ["#ffffff", "#d9e4ea", "#c8423f", "#c99a4e"],
+    alt: "Two watercolor holiday cards: skiers under a red gondola, and two dachshunds in Santa hats with the words merry christmas",
+    story: "Two holiday cards in one pack: skiers under a red gondola, and a pair of dachshunds in Santa hats.",
+    photo: "images/holiday-card-pack.jpg",
+    photoFlat: true,
+    views: [
+      { src: "images/holiday-skiers.jpg", alt: "Watercolor card of two skiers among pine trees under a red gondola" },
+      { src: "images/holiday-dachshunds.jpg", alt: "Watercolor card of two dachshunds in Santa hats and striped scarves, nose to nose, with the words merry christmas" },
+    ],
+  },
   {
     slug: "martini",
     title: "Martini",

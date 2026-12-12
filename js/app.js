@@ -26,6 +26,12 @@
   const sizesLabel = (p) => PRINT_SIZES.map((s) => sizeLabel(p, s).replace(" in", "")).join(" or ") + " in";
   const prices = PRINT_SIZES.map((s) => s.price);
   const printPriceRange = Math.min(...prices) === Math.max(...prices) ? money(prices[0]) : `${money(Math.min(...prices))}–${money(Math.max(...prices))}`;
+  // A listing can set its own `price`, `kind` (e.g. "Card pack") and `sizeNote`
+  // (e.g. "2 cards, 5 × 7 in"); otherwise it's a print at the PRINT_SIZES price.
+  const priceOf = (p, s) => (p.price != null ? p.price : s.price);
+  const kindOf = (p) => p.kind || "Print";
+  const itemSize = (p, s) => p.sizeNote || sizeLabel(p, s);
+  const priceLabel = (p) => (p.price != null ? money(p.price) : printPriceRange);
   const commissionPrice = (t) => (t.price ? money(t.price) : `${money(t.min)}–${money(t.max)}`);
 
   // Browser storage is a convenience only; every read/write tolerates failure.
@@ -260,7 +266,7 @@
 
   function artImg(p, { lazy = true, alt } = {}) {
     const h = Math.round((1000 * p.h) / p.w);
-    return `<img src="${artSrc(p)}" width="1000" height="${h}" alt="${esc(alt || p.alt || p.title)}"${
+    return `<img src="${artSrc(p)}" width="1000" height="${h}" alt="${esc(alt || p.alt || p.title)}"${p.photoFlat ? ' class="art-flat"' : ""}${
       lazy ? ' loading="lazy"' : ""
     } decoding="async">`;
   }
@@ -367,7 +373,7 @@
           </div>
           <div class="card-body">
             <h3 class="card-title">${esc(p.title)}</h3>
-            <p class="card-meta">Print · ${sizesLabel(p)} · ${out ? '<span class="sold-text">Sold out</span>' : printPriceRange}</p>
+            <p class="card-meta">${kindOf(p)} · ${p.sizeNote || sizesLabel(p)} · ${out ? '<span class="sold-text">Sold out</span>' : priceLabel(p)}</p>
           </div>
         </a>
       </li>`;
@@ -387,7 +393,7 @@
     $("[data-hero-art]").innerHTML = `
       <a class="hero-art" href="product.html?p=${hero.slug}">
         <div class="mat mat-hero"><div class="mat-inner">${artImg(hero, { lazy: false })}</div></div>
-        <span class="hero-caption">${esc(hero.title)}, print, ${sizesLabel(hero)}</span>
+        <span class="hero-caption">${esc(hero.title)}, ${kindOf(hero).toLowerCase()}, ${hero.sizeNote || sizesLabel(hero)}</span>
       </a>`;
 
     $("[data-featured]").innerHTML = PRODUCTS.slice().sort(newestFirst).map((p) => card(p)).join("");
@@ -442,9 +448,13 @@
       return;
     }
 
-    document.title = `${p.title}, watercolor print | Priya's Watercolors`;
+    document.title = `${p.title}, watercolor ${kindOf(p).toLowerCase()} | Priya's Watercolors`;
     const desc = $('meta[name="description"]');
-    if (desc) desc.setAttribute("content", `${p.title}: a limited-run print of an original watercolor by Priya, ${sizesLabel(p)}.`);
+    if (desc) desc.setAttribute("content", `${p.title}: a limited-run ${kindOf(p).toLowerCase()} of original watercolors by Priya, ${p.sizeNote || sizesLabel(p)}.`);
+
+    // Extra photos (`views` in data.js) show as thumbnails under the main picture.
+    const views = p.views ? [{ src: artSrc(p), alt: p.alt, flat: p.photoFlat }, ...p.views] : [];
+    let view = 0;
 
     root.innerHTML = `
       <nav class="crumbs" aria-label="Breadcrumb"><a href="shop.html">Shop prints</a> <span aria-hidden="true">/</span> <span aria-current="page">${esc(p.title)}</span></nav>
@@ -454,16 +464,19 @@
             <div class="mat mat-stage"><div class="mat-inner">${artImg(p, { lazy: false })}</div></div>
             <span class="zoom-hint" aria-hidden="true">Tap to zoom</span>
           </button>
+          ${views.length > 1 ? `<div class="views" role="group" aria-label="More photos">${views
+            .map((v, i) => `<button type="button" class="view-thumb" data-view="${i}" aria-label="Show ${esc(v.alt)}"${i === 0 ? ' aria-pressed="true"' : ' aria-pressed="false"'}><img src="${v.src}" alt="" loading="lazy" decoding="async"></button>`)
+            .join("")}</div>` : ""}
         </div>
 
         <div class="detail-info">
-          <p class="eyebrow">Limited-run print</p>
+          <p class="eyebrow">Limited-run ${kindOf(p).toLowerCase()}</p>
           <h1>${esc(p.title)}</h1>
           <p class="price" data-price></p>
           <div data-buy></div>
           ${p.story ? `<p class="story">${esc(p.story)}</p>` : ""}
           <dl class="facts">
-            <div><dt>${PRINT_SIZES.length > 1 ? "Sizes" : "Size"}</dt><dd>${PRINT_SIZES.map((s) => `${sizeLabelFull(p, s)}, ${money(s.price)}`).join("<br>")}</dd></div>
+            <div><dt>${PRINT_SIZES.length > 1 ? "Sizes" : "Size"}</dt><dd>${p.sizeNote ? `${esc(p.sizeNote)}, ${money(priceOf(p, PRINT_SIZES[0]))}` : PRINT_SIZES.map((s) => `${sizeLabelFull(p, s)}, ${money(priceOf(p, s))}`).join("<br>")}</dd></div>
             <div><dt>Framing</dt><dd>${esc(PRINT_DETAILS.framing)}</dd></div>
             <div><dt>Year</dt><dd>${PRINT_DETAILS.year}</dd></div>
           </dl>
@@ -476,7 +489,22 @@
         <ul class="grid grid-3" data-similar></ul>
       </section>`;
 
-    $("[data-zoom]", root).addEventListener("click", () => openLightbox(p));
+    $("[data-zoom]", root).addEventListener("click", () =>
+      view ? showLightbox(`<img src="${views[view].src}" alt="${esc(views[view].alt)}">`, `${p.title}, zoomed`) : openLightbox(p)
+    );
+    $$("[data-view]", root).forEach((b) =>
+      b.addEventListener("click", () => {
+        view = Number(b.dataset.view);
+        const v = views[view];
+        const img = $("[data-zoom] img", root);
+        img.src = v.src;
+        img.alt = v.alt;
+        img.classList.toggle("art-flat", !!v.flat);
+        img.removeAttribute("width");
+        img.removeAttribute("height");
+        $$("[data-view]", root).forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+      })
+    );
 
     let sizeId = PRINT_SIZES[0].id;
     const chosenSize = () => findSize(sizeId);
@@ -485,7 +513,7 @@
     function renderBuy() {
       const left = inStock(p);
       const inCart = cart.qtyOf(p.slug);
-      $("[data-price]").innerHTML = left ? money(chosenSize().price) : '<span class="badge badge-sold badge-inline">Sold out</span>';
+      $("[data-price]").innerHTML = left ? money(priceOf(p, chosenSize())) : '<span class="badge badge-sold badge-inline">Sold out</span>';
       const box = $("[data-buy]");
 
       if (!left) {
@@ -508,7 +536,7 @@
           <legend>Size</legend>
           <div class="chips">
             ${PRINT_SIZES.map(
-              (s) => `<label class="chip"><input type="radio" name="print-size" value="${s.id}"${s.id === sizeId ? " checked" : ""}><span>${sizeLabel(p, s)} · ${money(s.price)}</span></label>`
+              (s) => `<label class="chip"><input type="radio" name="print-size" value="${s.id}"${s.id === sizeId ? " checked" : ""}><span>${sizeLabel(p, s)} · ${money(priceOf(p, s))}</span></label>`
             ).join("")}
           </div>
         </fieldset>` : ""}
@@ -532,7 +560,7 @@
         const key = lineKey(p.slug, sizeId);
         cart.set(key, cart.qty(key) + n);
         renderBuy();
-        announce(`${n} ${sizeLabel(p, chosenSize())} ${p.title} ${n === 1 ? "print" : "prints"} added to cart`);
+        announce(`${n} × ${p.title} (${itemSize(p, chosenSize())}) added to cart`);
         const link = $("[data-buy] a");
         if (link) link.focus();
       });
@@ -584,7 +612,7 @@
         return;
       }
 
-      const subtotal = items.reduce((sum, { size, qty }) => sum + size.price * qty, 0);
+      const subtotal = items.reduce((sum, { p, size, qty }) => sum + priceOf(p, size) * qty, 0);
       root.innerHTML = `${notice}
         <div class="cart-layout">
           <ul class="cart-items">
@@ -595,16 +623,16 @@
                 <a class="cart-thumb" href="product.html?p=${p.slug}"><div class="mat mat-small"><div class="mat-inner">${artImg(p, { alt: "" })}</div></div></a>
                 <div class="cart-item-body">
                   <h2 class="cart-item-title"><a href="product.html?p=${p.slug}">${esc(p.title)}</a></h2>
-                  <p class="muted">Print · ${sizeLabel(p, size)} · ${money(size.price)} each</p>
+                  <p class="muted">${kindOf(p)} · ${itemSize(p, size)} · ${money(priceOf(p, size))} each</p>
                   <div class="cart-qty">
                     <label for="qty-${idx}">Qty</label>
                     <select id="qty-${idx}" data-qty="${key}">
                       ${Array.from({ length: qty + inStock(p) - cart.qtyOf(p.slug) }, (_, i) => `<option${i + 1 === qty ? " selected" : ""}>${i + 1}</option>`).join("")}
                     </select>
-                    <button type="button" class="btn-link" data-remove="${key}">Remove<span class="sr-only"> ${esc(p.title)}, ${sizeLabel(p, size)}</span></button>
+                    <button type="button" class="btn-link" data-remove="${key}">Remove<span class="sr-only"> ${esc(p.title)}, ${itemSize(p, size)}</span></button>
                   </div>
                 </div>
-                <p class="cart-item-price">${money(size.price * qty)}</p>
+                <p class="cart-item-price">${money(priceOf(p, size) * qty)}</p>
               </li>`
               )
               .join("")}
@@ -633,7 +661,7 @@
           const { p, size } = parseKey(b.dataset.remove);
           cart.set(b.dataset.remove, 0);
           render();
-          announce(`${p.title}, ${sizeLabel(p, size)}, removed from cart`);
+          announce(`${p.title}, ${itemSize(p, size)}, removed from cart`);
         })
       );
     }
@@ -690,7 +718,7 @@
 
     // One code per visit, so retrying after an error reuses it.
     const code = "PW-" + String(1000 + Math.floor(Math.random() * 9000));
-    const subtotal = items.reduce((sum, { size, qty }) => sum + size.price * qty, 0);
+    const subtotal = items.reduce((sum, { p, size, qty }) => sum + priceOf(p, size) * qty, 0);
     const form = $("#order-form");
     const el = (name) => form.elements[name];
     const shipping = () => (el("delivery").value === "ship" ? SITE.delivery.shipPrice : 0);
@@ -703,7 +731,7 @@
     $("[data-order-lines]").innerHTML = items
       .map(
         ({ p, size, qty }) =>
-          `<li><span>${esc(p.title)}, ${sizeLabel(p, size)} <span class="muted">× ${qty}</span></span><span>${money(size.price * qty)}</span></li>`
+          `<li><span>${esc(p.title)}, ${itemSize(p, size)} <span class="muted">× ${qty}</span></span><span>${money(priceOf(p, size) * qty)}</span></li>`
       )
       .join("");
 
@@ -773,10 +801,10 @@
       const ship = el("delivery").value === "ship";
       const lines = items.map(({ p, size, qty }) => ({
         title: p.title,
-        size: sizeLabel(p, size),
+        size: itemSize(p, size),
         qty,
-        price: size.price,
-        lineTotal: size.price * qty,
+        price: priceOf(p, size),
+        lineTotal: priceOf(p, size) * qty,
       }));
       const order = {
         kind: "order",

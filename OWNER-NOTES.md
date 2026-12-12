@@ -90,6 +90,7 @@ Good to know:
 | Print sizes or prices (shared by every print) | `PRINT_SIZES` |
 | A print's title, story or photo | that print in `PRODUCTS` |
 | How many of a print are left | `stock` on that print (lower it as orders are paid) |
+| A listing with its own price, label or extra photos (like the Holiday Card Pack) | `price`, `kind`, `sizeNote`, `views` on that item in `PRODUCTS` |
 | Venmo link, Venmo and Zelle details | `VENMO_URL`, `PAYMENT` |
 | Shipping price or drop-off places | `SITE.delivery` |
 | Commission types or prices | `COMMISSION_TYPES` (and `COMMISSION_SIZE`) |

@@ -241,6 +241,7 @@ main { display: block; }
   width: auto; height: auto;
   box-shadow: var(--shadow-art);
 }
+.mat-inner img.art-flat { box-shadow: none; } /* cover photos that carry their own shadows */
 .mat-small { aspect-ratio: 1; }
 .mat-small .mat-inner { inset: 12%; }
 
@@ -344,6 +345,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   font-size: 0.78rem; padding: 4px 10px; border-radius: 999px;
 }
 .price { font-size: 1.5rem; margin-bottom: 4px; }
+.views { display: flex; gap: 10px; margin-top: 12px; }
+.view-thumb { width: 72px; aspect-ratio: 1; padding: 6px; background: var(--mat); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; display: grid; place-items: center; }
+.view-thumb img { max-width: 100%; max-height: 100%; }
+.view-thumb[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .buy-row { display: flex; gap: 12px; align-items: end; margin-bottom: 8px; }
 .buy-row .btn { flex: 1; }
 .qty { display: grid; gap: 4px; }
