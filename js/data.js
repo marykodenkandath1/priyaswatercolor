@@ -181,12 +181,6 @@ const PRODUCTS = [
   },
 ];
 
-// Shared print details.
-const PRINT_DETAILS = {
-  framing: "Unframed, ships flat in a protective sleeve",
-  year: 2026,
-};
-
 // "Previous work" page gallery (and the two small
 // pictures in the homepage Commissions section, which use the first two).
 //

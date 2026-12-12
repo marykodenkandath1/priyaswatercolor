@@ -477,8 +477,6 @@
           ${p.story ? `<p class="story">${esc(p.story)}</p>` : ""}
           <dl class="facts">
             <div><dt>${PRINT_SIZES.length > 1 ? "Sizes" : "Size"}</dt><dd>${p.sizeNote ? `${esc(p.sizeNote)}, ${money(priceOf(p, PRINT_SIZES[0]))}` : PRINT_SIZES.map((s) => `${sizeLabelFull(p, s)}, ${money(priceOf(p, s))}`).join("<br>")}</dd></div>
-            <div><dt>Framing</dt><dd>${esc(PRINT_DETAILS.framing)}</dd></div>
-            <div><dt>Year</dt><dd>${PRINT_DETAILS.year}</dd></div>
           </dl>
           <p class="fine muted">Ships within the US in 7 business days of your payment. <a href="faq.html#shipping">Shipping and returns</a></p>
         </div>
